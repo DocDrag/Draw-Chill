@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 func TestClassifyInterface(t *testing.T) {
@@ -125,5 +126,28 @@ func TestLoopbackPortConflictDetection(t *testing.T) {
 	}
 	if err == nil {
 		t.Errorf("acquireServerListener(%s) error = nil, want conflict error", port)
+	}
+}
+
+func TestEnvParsers(t *testing.T) {
+	t.Setenv("TEST_DC_ROOMS", "")
+	if v, w := parseEnvNonNegInt("TEST_DC_ROOMS", 5); v != 5 || w != "" {
+		t.Errorf("empty int = (%d, %q), want (5, \"\")", v, w)
+	}
+	t.Setenv("TEST_DC_ROOMS", "0")
+	if v, w := parseEnvNonNegInt("TEST_DC_ROOMS", 5); v != 0 || w != "" {
+		t.Errorf("zero int = (%d, %q), want (0, \"\")", v, w)
+	}
+	t.Setenv("TEST_DC_ROOMS", "-3")
+	if v, w := parseEnvNonNegInt("TEST_DC_ROOMS", 5); v != 5 || w == "" {
+		t.Errorf("negative int = (%d, %q), want fallback (5, warn)", v, w)
+	}
+	t.Setenv("TEST_DC_TTL", "2.5")
+	if d, w := parseEnvMinutes("TEST_DC_TTL", 2*time.Minute); d != 150*time.Second || w != "" {
+		t.Errorf("2.5 min = (%v, %q), want (2m30s, \"\")", d, w)
+	}
+	t.Setenv("TEST_DC_TTL", "bad")
+	if d, w := parseEnvMinutes("TEST_DC_TTL", 2*time.Minute); d != 2*time.Minute || w == "" {
+		t.Errorf("invalid ttl = (%v, %q), want fallback (2m, warn)", d, w)
 	}
 }

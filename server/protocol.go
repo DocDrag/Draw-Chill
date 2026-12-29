@@ -25,6 +25,8 @@ const (
 	ErrBadRequest   = "BAD_REQUEST"
 	ErrRateLimited  = "RATE_LIMITED"
 	ErrNotInRoom    = "NOT_IN_ROOM"
+	ErrRoomFull     = "ROOM_FULL"
+	ErrServerFull   = "SERVER_FULL"
 
 	// Limits & timing defaults.
 	MaxNameRunes             = 24
@@ -32,10 +34,15 @@ const (
 	MaxJSONFrameBytes        = 8192
 	MaxWSReadBytes           = 4 * 1024 * 1024 // 4 MB
 	DefaultCountdownDuration = 3 * time.Second
-	DefaultDrawerGrace       = 60 * time.Second
+	DefaultDrawerGrace       = 2 * time.Minute // matches DefaultEmptyRoomTTL by default
 	DefaultLobbyGrace        = 8 * time.Second
 	DefaultHostTransferGrace = 5 * time.Second
-	DefaultEmptyRoomTTL      = 1 * time.Hour
+	DefaultEmptyRoomTTL      = 2 * time.Minute
+	DefaultCleanupInterval   = 30 * time.Second
+	DefaultMaxRooms          = 5 // 0 = unlimited
+	DefaultMaxParticipants   = 5 // 0 = unlimited
+	MaxParticipantsHardCap   = 100
+	DefaultCreateCooldown    = 3 * time.Second
 
 	// Binary opcodes (Protocol v1).
 	OpStrokeBegin   byte = 0x01
@@ -62,8 +69,9 @@ type IncomingMsg struct {
 	Role         string `json:"role,omitempty"`
 	Ready        bool   `json:"ready,omitempty"`
 	Topic        string `json:"topic,omitempty"`
-	Peeking      bool   `json:"peeking,omitempty"`
-	T            int64  `json:"t,omitempty"`
+	Peeking         bool   `json:"peeking,omitempty"`
+	MaxParticipants *int   `json:"max_participants,omitempty"`
+	T               int64  `json:"t,omitempty"`
 
 	// Layer / canvas control fields (Phase 3).
 	LayerID     int    `json:"layer_id,omitempty"`
@@ -117,6 +125,7 @@ type RoomStateMsg struct {
 	Topic           string           `json:"topic"`
 	Phase           string           `json:"phase"`
 	CountdownEndsAt int64            `json:"countdown_ends_at"`
+	MaxParticipants int              `json:"max_participants"` // 0 = unlimited
 	ServerNow       int64            `json:"server_now"`
 	Participants    []ParticipantDTO `json:"participants"`
 }

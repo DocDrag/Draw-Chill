@@ -24,6 +24,7 @@
 | `set_ready` | `ready: boolean` | เฉพาะ `drawer1`/`drawer2` — ยกเลิกพร้อม (`false`) ได้ทั้งใน `lobby` และระหว่าง `countdown` |
 | `set_topic` | `topic: string` | เฉพาะ `host` — แก้ไขหัวข้อวาดรูปได้ทุกสถานะ (`lobby`, `countdown`, `drawing`) สูงสุด 80 ตัวอักษร ไม่ล้างกระดาษ |
 | `set_peek` | `peeking: boolean` | เฉพาะ `drawer1`/`drawer2` — เปิด/ปิดการรับสตรีมภาพสดของอีกฝั่ง |
+| `set_max_participants` | `max_participants: number` | เฉพาะ `host` — ตั้งจำนวนคนสูงสุดต่อห้อง (`0` = ไม่จำกัด หรือ `2..100`) ลดต่ำกว่าคนที่มีอยู่จะไม่เตะคนเดิมออก และผู้เล่นที่ต่อกลับด้วย `session_token` เดิมเข้าได้เสมอ |
 | `return_to_lobby` | *(ไม่มี)* | เฉพาะ `host` — พาทุกคนกลับ `lobby` และรีเซ็ตสถานะพร้อม |
 | `ping` | `t?: number` | ตรวจจับความหน่วง / ซิงก์เวลา |
 | `layer_add` | `layer_id`, `insert_index`, `name` | *(เฉพาะผู้วาดในสถานะ `drawing`)* เพิ่มเลเยอร์ใหม่ (สูงสุด **50** เลเยอร์, `layer_id` ใน `1..250`) |
@@ -41,10 +42,10 @@
 |---|---|---|
 | `hello` | `build_id`, `server_now` | ส่งทันทีหลังเปิด WebSocket เพื่อซิงก์เวลาและรีโหลดหน้าเว็บอัตโนมัติเมื่อเซิร์ฟเวอร์ถูก build ใหม่ |
 | `welcome` | `client_id`, `session_token`, `room_code` | ส่งให้ client เมื่อสร้าง/เข้า/ต่อกลับห้องสำเร็จ (ให้เก็บ `session_token` ใน `sessionStorage` ต่อรหัสห้องและต่อแท็บ) |
-| `room_state` | `room_code`, `host_id`, `topic`, `phase`, `countdown_ends_at`, `server_now`, `participants[]` | สถานะห้องทั้งหมด — ใช้ซิงก์หน้า Lobby, รายชื่อ, สิทธิ์ Host และสถานะออนไลน์ |
+| `room_state` | `room_code`, `host_id`, `topic`, `phase`, `countdown_ends_at`, `max_participants`, `server_now`, `participants[]` | สถานะห้องทั้งหมด — ใช้ซิงก์หน้า Lobby, รายชื่อ, เพดานคนในห้อง (`0` = ไม่จำกัด), สิทธิ์ Host และสถานะออนไลน์ |
 | `topic_updated` | `topic`, `updated_by` | แจ้งหัวข้อใหม่ให้ทุกคนอัปเดตทันทีแบบไม่กระทบเส้นที่กำลังวาด |
 | `phase_changed` | `phase`, `countdown_ends_at`, `server_now`, `reason?` | แจ้งเปลี่ยนสถานะ `lobby` ↔ `countdown` → `drawing` พร้อมเวลาเซิร์ฟเวอร์สำหรับนับถอยหลัง 3-2-1 |
-| `error_msg` | `code`, `message` | แจ้งข้อผิดพลาดภาษาไทย (`ROOM_NOT_FOUND`, `ROLE_TAKEN`, `INVALID_PHASE`, `FORBIDDEN`, `BAD_REQUEST`, `RATE_LIMITED`, `NOT_IN_ROOM`) |
+| `error_msg` | `code`, `message` | แจ้งข้อผิดพลาดภาษาไทย (`ROOM_NOT_FOUND`, `ROLE_TAKEN`, `INVALID_PHASE`, `FORBIDDEN`, `BAD_REQUEST`, `RATE_LIMITED`, `NOT_IN_ROOM`, `ROOM_FULL`, `SERVER_FULL`) |
 | `pong` | `t?`, `server_now` | ตอบกลับ `ping` |
 | `canvas_meta` | `slot (0\|1)`, `background_color`, `layers[]` | เมทาดาตาของกระดาษฝั่ง `drawer1 (0)` / `drawer2 (1)` เรียง `layers` จากล่างขึ้นบน (`{ id, name, visible, opacity: 0..100, alpha_lock }`) |
 

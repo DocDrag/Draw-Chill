@@ -6,8 +6,8 @@ server/*.exe
 server/static/*
 !server/static/.keep
 
-# Local planning doc (not pushed)
-แผน.md
+# Private local notes & drafts (not pushed)
+private/
 
 # OS / editor / logs
 .DS_Store

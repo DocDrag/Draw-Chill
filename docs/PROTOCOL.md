@@ -24,6 +24,7 @@ Used for low-frequency control events. Every message is a JSON object with a `ty
 | `set_ready` | `ready: boolean` | `drawer1`/`drawer2` only — can cancel ready (`false`) during `lobby` or `countdown` |
 | `set_topic` | `topic: string` | `host` only — updates topic in any phase (`lobby`, `countdown`, `drawing`), max 80 chars, never clears canvases |
 | `set_peek` | `peeking: boolean` | `drawer1`/`drawer2` only — toggles receiving the opponent's live stream |
+| `set_max_participants` | `max_participants: number` | `host` only — sets room cap (`0` = unlimited, or `2..100`). Lowering never kicks current members; reconnects with `session_token` bypass the cap |
 | `return_to_lobby` | *(none)* | `host` only — returns everyone to `lobby` and resets ready flags |
 | `ping` | `t?: number` | Latency check / server clock offset sync |
 | `layer_add` | `layer_id`, `insert_index`, `name` | *(drawing drawer only)* Adds a new layer (max **50** layers, `layer_id` in `1..250`) |
@@ -41,10 +42,10 @@ Used for low-frequency control events. Every message is a JSON object with a `ty
 |---|---|---|
 | `hello` | `build_id`, `server_now` | Sent right after WebSocket open for clock sync and automatic page reload if the server binary changed |
 | `welcome` | `client_id`, `session_token`, `room_code` | Sent when creating/joining/reconnecting succeeds (store `session_token` in per-tab `sessionStorage`) |
-| `room_state` | `room_code`, `host_id`, `topic`, `phase`, `countdown_ends_at`, `server_now`, `participants[]` | Full room state snapshot for Lobby, participants, Host role, and online flags |
+| `room_state` | `room_code`, `host_id`, `topic`, `phase`, `countdown_ends_at`, `max_participants`, `server_now`, `participants[]` | Full room state snapshot for Lobby, participants, capacity (`0` = unlimited), Host role, and online flags |
 | `topic_updated` | `topic`, `updated_by` | Live topic update without interrupting strokes |
 | `phase_changed` | `phase`, `countdown_ends_at`, `server_now`, `reason?` | Phase transition `lobby` ↔ `countdown` → `drawing` with server timestamp for 3-2-1 countdown |
-| `error_msg` | `code`, `message` | Localized Thai error message (`ROOM_NOT_FOUND`, `ROLE_TAKEN`, `INVALID_PHASE`, `FORBIDDEN`, `BAD_REQUEST`, `RATE_LIMITED`, `NOT_IN_ROOM`) |
+| `error_msg` | `code`, `message` | Localized Thai error message (`ROOM_NOT_FOUND`, `ROLE_TAKEN`, `INVALID_PHASE`, `FORBIDDEN`, `BAD_REQUEST`, `RATE_LIMITED`, `NOT_IN_ROOM`, `ROOM_FULL`, `SERVER_FULL`) |
 | `pong` | `t?`, `server_now` | Reply to `ping` |
 | `canvas_meta` | `slot (0\|1)`, `background_color`, `layers[]` | Metadata for `drawer1 (0)` / `drawer2 (1)` ordered bottom-to-top (`{ id, name, visible, opacity: 0..100, alpha_lock }`) |
 

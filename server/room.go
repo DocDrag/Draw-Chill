@@ -54,6 +54,7 @@ type Room struct {
 
 	Topic           string
 	Phase           string
+	MaxParticipants int // 0 = unlimited
 	CountdownEndsAt int64
 	countdownSeq    uint64
 	countdownTimer  *time.Timer
@@ -69,12 +70,15 @@ type Hub struct {
 	mu    sync.RWMutex
 	rooms map[string]*Room
 
-	// Configurable durations (overridden in unit tests for speed).
-	CountdownDuration time.Duration
-	DrawerGrace       time.Duration
-	LobbyGrace        time.Duration
-	HostTransferGrace time.Duration
-	EmptyRoomTTL      time.Duration
+	// Configurable limits & durations (overridden via env or unit tests).
+	MaxRooms               int
+	DefaultMaxParticipants int
+	CreateRoomCooldown     time.Duration
+	CountdownDuration      time.Duration
+	DrawerGrace            time.Duration
+	LobbyGrace             time.Duration
+	HostTransferGrace      time.Duration
+	EmptyRoomTTL           time.Duration
 
 	stopCleanup chan struct{}
 	stopOnce    sync.Once
@@ -82,13 +86,16 @@ type Hub struct {
 
 func NewHub() *Hub {
 	h := &Hub{
-		rooms:             make(map[string]*Room),
-		CountdownDuration: DefaultCountdownDuration,
-		DrawerGrace:       DefaultDrawerGrace,
-		LobbyGrace:        DefaultLobbyGrace,
-		HostTransferGrace: DefaultHostTransferGrace,
-		EmptyRoomTTL:      DefaultEmptyRoomTTL,
-		stopCleanup:       make(chan struct{}),
+		rooms:                  make(map[string]*Room),
+		MaxRooms:               DefaultMaxRooms,
+		DefaultMaxParticipants: DefaultMaxParticipants,
+		CreateRoomCooldown:     DefaultCreateCooldown,
+		CountdownDuration:      DefaultCountdownDuration,
+		DrawerGrace:            DefaultDrawerGrace,
+		LobbyGrace:             DefaultLobbyGrace,
+		HostTransferGrace:      DefaultHostTransferGrace,
+		EmptyRoomTTL:           DefaultEmptyRoomTTL,
+		stopCleanup:            make(chan struct{}),
 	}
 	return h
 }
@@ -222,6 +229,8 @@ func (h *Hub) HandleControl(c *Client, msg IncomingMsg) {
 		h.SetPeek(c, msg.Peeking)
 	case "return_to_lobby":
 		h.ReturnToLobby(c)
+	case "set_max_participants":
+		h.SetMaxParticipants(c, msg.MaxParticipants)
 	case "layer_add":
 		h.LayerAdd(c, msg)
 	case "layer_delete":
@@ -244,20 +253,41 @@ func (h *Hub) HandleControl(c *Client, msg IncomingMsg) {
 }
 
 func (h *Hub) CreateRoom(c *Client, rawName string) {
+	if !c.allowCreateRoom(time.Now(), h.CreateRoomCooldown) {
+		c.SendJSON(ErrorMsg{
+			Type:    "error_msg",
+			Code:    ErrRateLimited,
+			Message: "สร้างห้องถี่เกินไป กรุณารอสักครู่",
+		})
+		return
+	}
+
 	// Leave any previously bound room first.
 	h.LeaveRoom(c)
 
 	name := sanitizeText(rawName, MaxNameRunes)
 
 	h.mu.Lock()
+	if h.MaxRooms > 0 && len(h.rooms) >= h.MaxRooms {
+		cur := len(h.rooms)
+		max := h.MaxRooms
+		h.mu.Unlock()
+		c.SendJSON(ErrorMsg{
+			Type:    "error_msg",
+			Code:    ErrServerFull,
+			Message: fmt.Sprintf("เซิร์ฟเวอร์เปิดห้องครบตามจำกัดแล้ว (%d/%d ห้อง) กรุณาลองใหม่ภายหลัง", cur, max),
+		})
+		return
+	}
 	code := h.generateRoomCodeLocked()
 	r := &Room{
-		hub:          h,
-		Code:         code,
-		Phase:        PhaseLobby,
-		participants: make(map[string]*Participant),
-		canvases:     [2]*DrawerCanvasState{newDrawerCanvasState(SlotDrawer1), newDrawerCanvasState(SlotDrawer2)},
-		lastActiveAt: time.Now(),
+		hub:             h,
+		Code:            code,
+		Phase:           PhaseLobby,
+		MaxParticipants: h.DefaultMaxParticipants,
+		participants:    make(map[string]*Participant),
+		canvases:        [2]*DrawerCanvasState{newDrawerCanvasState(SlotDrawer1), newDrawerCanvasState(SlotDrawer2)},
+		lastActiveAt:    time.Now(),
 	}
 	h.rooms[code] = r
 	h.mu.Unlock()
@@ -401,6 +431,19 @@ func (h *Hub) JoinRoom(c *Client, rawCode, rawName, sessionToken string) {
 		c.SendJSON(welcome)
 		broadcastJSON(targets, state)
 		sendSlotSyncs(c, syncBundles)
+		return
+	}
+
+	// Fresh join: enforce per-room participant cap (reconnects above always pass).
+	if r.MaxParticipants > 0 && len(r.participants) >= r.MaxParticipants {
+		cur := len(r.participants)
+		max := r.MaxParticipants
+		r.mu.Unlock()
+		c.SendJSON(ErrorMsg{
+			Type:    "error_msg",
+			Code:    ErrRoomFull,
+			Message: fmt.Sprintf("ห้องนี้เต็มแล้ว (%d/%d คน)", cur, max),
+		})
 		return
 	}
 
@@ -676,6 +719,56 @@ func (h *Hub) SetPeek(c *Client, peeking bool) {
 
 	broadcastJSON(targets, state)
 	sendSlotSyncs(c, syncBundles)
+}
+
+func (h *Hub) SetMaxParticipants(c *Client, rawMax *int) {
+	r, pid := c.getBinding()
+	if r == nil || pid == "" {
+		c.SendJSON(ErrorMsg{
+			Type:    "error_msg",
+			Code:    ErrNotInRoom,
+			Message: "คุณยังไม่ได้อยู่ในห้อง",
+		})
+		return
+	}
+	if rawMax == nil || (*rawMax != 0 && (*rawMax < 2 || *rawMax > MaxParticipantsHardCap)) {
+		c.SendJSON(ErrorMsg{
+			Type:    "error_msg",
+			Code:    ErrBadRequest,
+			Message: fmt.Sprintf("ตั้งจำนวนคนสูงสุดได้เป็นไม่จำกัด (0) หรือ 2–%d คน", MaxParticipantsHardCap),
+		})
+		return
+	}
+
+	var state RoomStateMsg
+	var targets []*Client
+
+	r.mu.Lock()
+	p := r.participants[pid]
+	if p == nil {
+		r.mu.Unlock()
+		c.SendJSON(ErrorMsg{
+			Type:    "error_msg",
+			Code:    ErrNotInRoom,
+			Message: "ไม่พบข้อมูลผู้เล่นในห้อง",
+		})
+		return
+	}
+	if r.HostID != p.ID {
+		r.mu.Unlock()
+		c.SendJSON(ErrorMsg{
+			Type:    "error_msg",
+			Code:    ErrForbidden,
+			Message: "เฉพาะเจ้าของห้องเท่านั้นที่ปรับจำนวนคนสูงสุดได้",
+		})
+		return
+	}
+	r.MaxParticipants = *rawMax
+	r.lastActiveAt = time.Now()
+	state, targets = r.snapshotAndTargetsLocked()
+	r.mu.Unlock()
+
+	broadcastJSON(targets, state)
 }
 
 func (h *Hub) ReturnToLobby(c *Client) {
@@ -1065,6 +1158,7 @@ func (r *Room) snapshotAndTargetsLocked() (RoomStateMsg, []*Client) {
 		Topic:           r.Topic,
 		Phase:           r.Phase,
 		CountdownEndsAt: r.CountdownEndsAt,
+		MaxParticipants: r.MaxParticipants,
 		ServerNow:       time.Now().UnixMilli(),
 		Participants:    dtos,
 	}

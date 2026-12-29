@@ -19,6 +19,7 @@ export interface RoomState {
   topic: string;
   phase: RoomPhase;
   countdown_ends_at: number;
+  max_participants: number; // 0 = unlimited
   server_now: number;
   participants: Participant[];
 }
@@ -95,6 +96,7 @@ export type ClientMessage =
   | { type: 'set_ready'; ready: boolean }
   | { type: 'set_topic'; topic: string }
   | { type: 'set_peek'; peeking: boolean }
+  | { type: 'set_max_participants'; max_participants: number }
   | { type: 'return_to_lobby' }
   | { type: 'ping'; t?: number }
   | { type: 'layer_add'; layer_id: number; insert_index: number; name: string }

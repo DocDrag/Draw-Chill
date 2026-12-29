@@ -316,6 +316,10 @@ export function App() {
     sendControl({ type: 'set_peek', peeking });
   };
 
+  const handleSetMaxParticipants = (maxParticipants: number) => {
+    sendControl({ type: 'set_max_participants', max_participants: maxParticipants });
+  };
+
   const handleReturnToLobby = () => {
     sendControl({ type: 'return_to_lobby' });
   };
@@ -352,6 +356,7 @@ export function App() {
         onToggleTheme={handleToggleTheme}
         onSetTopic={handleSetTopic}
         onSetPeek={handleSetPeek}
+        onSetMaxParticipants={handleSetMaxParticipants}
         onReturnToLobby={handleReturnToLobby}
         onLeaveRoom={handleLeaveRoom}
       />
@@ -371,6 +376,7 @@ export function App() {
       onSelectRole={handleSelectRole}
       onSetReady={handleSetReady}
       onSetTopic={handleSetTopic}
+      onSetMaxParticipants={handleSetMaxParticipants}
       onLeaveRoom={handleLeaveRoom}
     />
   );

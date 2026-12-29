@@ -20,6 +20,10 @@ Summary of notable milestones and changes by phase/date.
   - Early Service Worker / CacheStorage cleanup script + `/sw.js` & `/service-worker.js` kill-switch + inline SVG data-URI favicon.
   - `newSPAHandler` returns `404` (`Cache-Control: no-store`) for missing `api/`, `assets/`, `_app/`, or extensioned asset files instead of `200 text/html`.
   - Clear `reconnecting` status label on failed initial WebSocket attempts and removed developer jargon (`Phase 1–5`) from the Home page footer.
+- **Room Limits, TTL & Anti-Spam (`server/protocol.go`, `server/room.go`, `server/client.go`, `server/main.go`, `RoomCapacityControl.tsx`, `LobbyView.tsx`, `StageShellView.tsx`, `DrawerWorkspace.tsx`):**
+  - Added server-wide `MAX_ROOMS` env limit (default `5`, `0` = unlimited), per-client `create_room` cooldown (`3s`), and `EMPTY_ROOM_TTL_MIN` env (default `2` min, swept every `30s`) which also sets disconnected drawer reconnect grace (`DrawerGrace = EmptyRoomTTL`).
+  - Added per-room `max_participants` (default `5`, Host editable anytime to `0` = unlimited or `2–100`) with `ROOM_FULL` / `SERVER_FULL` errors, safe lowering without kicking current members, and guaranteed `session_token` rejoin even when full.
+  - Updated reconnect banner text in `StageShellView.tsx` to avoid hardcoding `60s` and documented env variables in `README.md` / `README.th.md`.
 - **Bilingual Documentation:** Added complete English & Thai documentation pairs (`*.md` + `*.th.md`) across all docs.
 
 ## [UX Overhaul] — 2026-12-28 (Desktop/Mobile UI & Unified Command History)

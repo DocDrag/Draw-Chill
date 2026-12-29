@@ -11,6 +11,7 @@ import type { ConnectionStatus } from '../net/wsClient';
 import type { RemoteCanvasRenderer } from '../canvas/spectator';
 import { copyToClipboard } from '../utils/clipboard';
 import { TopicBar } from '../components/TopicBar';
+import { RoomCapacityControl } from '../components/RoomCapacityControl';
 import { DrawerWorkspace, type DrawerSyncHandle } from './DrawerWorkspace';
 import { SpectatorWorkspace } from './SpectatorWorkspace';
 
@@ -28,6 +29,7 @@ interface StageShellViewProps {
   onToggleTheme: () => void;
   onSetTopic: (topic: string) => void;
   onSetPeek: (peeking: boolean) => void;
+  onSetMaxParticipants: (maxParticipants: number) => void;
   onReturnToLobby: () => void;
   onLeaveRoom: () => void;
 }
@@ -46,6 +48,7 @@ export function StageShellView({
   onToggleTheme,
   onSetTopic,
   onSetPeek,
+  onSetMaxParticipants,
   onReturnToLobby,
   onLeaveRoom,
 }: StageShellViewProps) {
@@ -53,6 +56,7 @@ export function StageShellView({
   const [copiedLink, setCopiedLink] = useState(false);
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [capacityOpen, setCapacityOpen] = useState(false);
   const peekCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const isHost = Boolean(me?.is_host);
@@ -165,7 +169,7 @@ export function StageShellView({
       {/* Reconnecting grace banner */}
       {connectionStatus !== 'connected' && (
         <div className="shrink-0 bg-amber-500 text-stone-950 px-3 py-1 text-center text-xs font-semibold">
-          การเชื่อมต่อสะดุด กำลังต่อกลับอัตโนมัติ (ช่องผู้วาดถูกจองไว้ให้ 60 วินาที)...
+          การเชื่อมต่อสะดุด กำลังต่อกลับอัตโนมัติ (ช่องผู้วาดถูกจองไว้ให้ชั่วคราว)...
         </div>
       )}
 
@@ -217,9 +221,39 @@ export function StageShellView({
             {copiedLink ? 'คัดลอกแล้ว!' : `รหัส ${room.room_code}`}
           </button>
 
-          <span className="hidden md:inline-flex rounded-lg bg-stone-200 px-2 py-1 text-xs font-semibold text-stone-700">
-            ผู้ชม {spectatorCount}
-          </span>
+          <div className="relative hidden md:inline-flex">
+            {isHost ? (
+              <button
+                type="button"
+                onClick={() => setCapacityOpen((v) => !v)}
+                title="ปรับจำนวนคนสูงสุดในห้อง"
+                className="rounded-lg bg-stone-200 px-2 py-1 text-xs font-semibold text-stone-700 hover:bg-stone-300 transition cursor-pointer"
+              >
+                {room.max_participants > 0
+                  ? `คน ${room.participants.length}/${room.max_participants}`
+                  : `คน ${room.participants.length} (∞)`}{' '}
+                · ชม {spectatorCount}
+              </button>
+            ) : (
+              <span className="inline-flex rounded-lg bg-stone-200 px-2 py-1 text-xs font-semibold text-stone-700">
+                {room.max_participants > 0
+                  ? `คน ${room.participants.length}/${room.max_participants}`
+                  : `คน ${room.participants.length}`}{' '}
+                · ชม {spectatorCount}
+              </span>
+            )}
+            {isHost && capacityOpen && (
+              <div className="absolute right-0 top-9 z-50 w-72 shadow-2xl rounded-xl">
+                <RoomCapacityControl
+                  currentCount={room.participants.length}
+                  maxParticipants={room.max_participants}
+                  isHost={isHost}
+                  dark={isDark}
+                  onChange={onSetMaxParticipants}
+                />
+              </div>
+            )}
+          </div>
 
           {isDrawer && (
             <button
@@ -287,6 +321,8 @@ export function StageShellView({
             topic={room.topic}
             isHost={isHost}
             spectatorCount={spectatorCount}
+            participantCount={room.participants.length}
+            maxParticipants={room.max_participants}
             drawerName={me?.name ?? ''}
             role={me?.role ?? 'drawer1'}
             slot={mySlot}
@@ -297,6 +333,7 @@ export function StageShellView({
             sendBinary={sendBinary}
             onSetTopic={onSetTopic}
             onSetPeek={onSetPeek}
+            onSetMaxParticipants={onSetMaxParticipants}
             onToggleTheme={onToggleTheme}
             onReturnToLobby={handleReturnClick}
             onLeaveRoom={handleLeaveClick}

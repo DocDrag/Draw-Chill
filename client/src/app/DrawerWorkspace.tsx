@@ -47,6 +47,7 @@ import { LayersPanel } from '../components/LayersPanel';
 import { ShortcutsModal } from '../components/ShortcutsModal';
 import { MobileEdgeSliders } from '../components/MobileEdgeSliders';
 import { TopicBar } from '../components/TopicBar';
+import { RoomCapacityControl } from '../components/RoomCapacityControl';
 import {
   IconBrush,
   IconDownload,
@@ -80,6 +81,8 @@ interface DrawerWorkspaceProps {
   topic: string;
   isHost: boolean;
   spectatorCount: number;
+  participantCount: number;
+  maxParticipants: number;
   drawerName: string;
   role: Role;
   slot: DrawerSlot;
@@ -90,6 +93,7 @@ interface DrawerWorkspaceProps {
   sendBinary: (buf: ArrayBuffer) => void;
   onSetTopic: (topic: string) => void;
   onSetPeek: (peeking: boolean) => void;
+  onSetMaxParticipants: (maxParticipants: number) => void;
   onToggleTheme: () => void;
   onReturnToLobby: () => void;
   onLeaveRoom: () => void;
@@ -120,6 +124,8 @@ export const DrawerWorkspace = forwardRef<DrawerSyncHandle, DrawerWorkspaceProps
       topic,
       isHost,
       spectatorCount,
+      participantCount,
+      maxParticipants,
       drawerName,
       role,
       slot,
@@ -130,6 +136,7 @@ export const DrawerWorkspace = forwardRef<DrawerSyncHandle, DrawerWorkspaceProps
       sendBinary,
       onSetTopic,
       onSetPeek,
+      onSetMaxParticipants,
       onToggleTheme,
       onReturnToLobby,
       onLeaveRoom,
@@ -1626,6 +1633,14 @@ export const DrawerWorkspace = forwardRef<DrawerSyncHandle, DrawerWorkspaceProps
                     {copiedLink ? 'คัดลอกแล้ว!' : 'คัดลอกลิงก์'}
                   </button>
                 </div>
+
+                <RoomCapacityControl
+                  currentCount={participantCount}
+                  maxParticipants={maxParticipants}
+                  isHost={isHost}
+                  dark
+                  onChange={onSetMaxParticipants}
+                />
 
                 <div className="grid grid-cols-2 gap-2">
                   <button

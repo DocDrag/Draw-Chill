@@ -348,3 +348,147 @@ func TestHostTransferOnLeave(t *testing.T) {
 		t.Fatalf("expected host transferred to %s, got %s", w2.ClientID, st.HostID)
 	}
 }
+
+func TestMaxRoomsLimitAndCleanup(t *testing.T) {
+	h := newFastTestHub()
+	h.MaxRooms = 2
+	h.EmptyRoomTTL = 40 * time.Millisecond
+	h.CreateRoomCooldown = 0
+	defer h.Stop()
+
+	c1, r1 := newTestClient(h)
+	c2, r2 := newTestClient(h)
+	c3, r3 := newTestClient(h)
+
+	h.CreateRoom(c1, "R1")
+	w1 := r1.lastWelcome(t)
+	h.CreateRoom(c2, "R2")
+	_ = r2.lastWelcome(t)
+
+	// 3rd room blocked by MAX_ROOMS = 2.
+	r3.reset()
+	h.CreateRoom(c3, "R3")
+	if !r3.hasError(ErrServerFull) {
+		t.Fatalf("expected %s when room limit reached", ErrServerFull)
+	}
+
+	// Leave room 1 and wait past EmptyRoomTTL so cleanup frees the slot.
+	h.LeaveRoom(c1)
+	time.Sleep(60 * time.Millisecond)
+	h.cleanupExpiredRooms()
+	if h.getRoom(w1.RoomCode) != nil {
+		t.Fatalf("expected expired empty room %s deleted", w1.RoomCode)
+	}
+
+	// Now room 3 succeeds.
+	r3.reset()
+	h.CreateRoom(c3, "R3")
+	if r3.lastWelcome(t).RoomCode == "" {
+		t.Fatalf("expected room creation to succeed after cleanup")
+	}
+}
+
+func TestMaxParticipantsRoomFullAndRejoinAndLowerLimit(t *testing.T) {
+	h := newFastTestHub()
+	h.DefaultMaxParticipants = 3
+	h.CreateRoomCooldown = 0
+	defer h.Stop()
+
+	c1, r1 := newTestClient(h)
+	c2, r2 := newTestClient(h)
+	c3, r3 := newTestClient(h)
+	c4, r4 := newTestClient(h)
+
+	h.CreateRoom(c1, "Host")
+	w1 := r1.lastWelcome(t)
+	if r1.lastState(t).MaxParticipants != 3 {
+		t.Fatalf("expected default max_participants=3, got %d", r1.lastState(t).MaxParticipants)
+	}
+
+	h.JoinRoom(c2, w1.RoomCode, "P2", "")
+	h.JoinRoom(c3, w1.RoomCode, "P3", "")
+	_ = r2.lastWelcome(t)
+	_ = r3.lastWelcome(t)
+
+	// 4th fresh joiner blocked with ROOM_FULL.
+	r4.reset()
+	h.JoinRoom(c4, w1.RoomCode, "P4", "")
+	if !r4.hasError(ErrRoomFull) {
+		t.Fatalf("expected %s for 4th participant when max=3", ErrRoomFull)
+	}
+
+	// Non-host cannot change max_participants.
+	five := 5
+	r2.reset()
+	h.SetMaxParticipants(c2, &five)
+	if !r2.hasError(ErrForbidden) {
+		t.Fatalf("expected %s for non-host set_max_participants", ErrForbidden)
+	}
+
+	// Invalid values (1, 101) rejected.
+	one := 1
+	tooHigh := 101
+	r1.reset()
+	h.SetMaxParticipants(c1, &one)
+	if !r1.hasError(ErrBadRequest) {
+		t.Fatalf("expected %s for max_participants=1", ErrBadRequest)
+	}
+	r1.reset()
+	h.SetMaxParticipants(c1, &tooHigh)
+	if !r1.hasError(ErrBadRequest) {
+		t.Fatalf("expected %s for max_participants=101", ErrBadRequest)
+	}
+
+	// Start drawing and verify disconnected drawer can rejoin even while room is 3/3 full.
+	h.SelectRole(c1, RoleDrawer1)
+	h.SelectRole(c2, RoleDrawer2)
+	h.SetReady(c1, true)
+	h.SetReady(c2, true)
+	time.Sleep(180 * time.Millisecond)
+
+	h.HandleDisconnect(c1)
+	c1Back, r1Back := newTestClient(h)
+	h.JoinRoom(c1Back, w1.RoomCode, "", w1.SessionToken)
+	if r1Back.lastWelcome(t).ClientID != w1.ClientID {
+		t.Fatalf("expected disconnected drawer to rejoin full room with session_token")
+	}
+
+	// Host lowers limit to 2 while 3 players are inside -> nobody kicked, 4th blocked.
+	two := 2
+	h.SetMaxParticipants(c1Back, &two)
+	st := r1Back.lastState(t)
+	if st.MaxParticipants != 2 || len(st.Participants) != 3 {
+		t.Fatalf("expected max=2 with all 3 players kept, got max=%d count=%d", st.MaxParticipants, len(st.Participants))
+	}
+	r4.reset()
+	h.JoinRoom(c4, w1.RoomCode, "P4", "")
+	if !r4.hasError(ErrRoomFull) {
+		t.Fatalf("expected %s when room over lowered limit", ErrRoomFull)
+	}
+
+	// Host sets 0 (unlimited) -> 4th player joins cleanly.
+	zero := 0
+	h.SetMaxParticipants(c1Back, &zero)
+	r4.reset()
+	h.JoinRoom(c4, w1.RoomCode, "P4", "")
+	if r4.lastWelcome(t).RoomCode != w1.RoomCode {
+		t.Fatalf("expected 4th player to join when max_participants=0 (unlimited)")
+	}
+}
+
+func TestCreateRoomCooldown(t *testing.T) {
+	h := newFastTestHub()
+	h.MaxRooms = 5
+	h.CreateRoomCooldown = 200 * time.Millisecond
+	defer h.Stop()
+
+	c, r := newTestClient(h)
+	h.CreateRoom(c, "First")
+	_ = r.lastWelcome(t)
+
+	r.reset()
+	h.CreateRoom(c, "Spam")
+	if !r.hasError(ErrRateLimited) {
+		t.Fatalf("expected %s on rapid repeat create_room", ErrRateLimited)
+	}
+}

@@ -30,9 +30,10 @@ type Client struct {
 
 	limiter *tokenBucket
 
-	stateMu       sync.RWMutex
-	room          *Room
-	participantID string
+	stateMu          sync.RWMutex
+	room             *Room
+	participantID    string
+	lastCreateRoomAt time.Time
 
 	// Optional hooks used in unit tests to capture outbound messages without a real socket.
 	onSendJSON   func(msg any)
@@ -72,6 +73,19 @@ func (c *Client) clearBindingIfRoom(r *Room, pid string) {
 		c.participantID = ""
 	}
 	c.stateMu.Unlock()
+}
+
+func (c *Client) allowCreateRoom(now time.Time, cooldown time.Duration) bool {
+	if cooldown <= 0 {
+		return true
+	}
+	c.stateMu.Lock()
+	defer c.stateMu.Unlock()
+	if !c.lastCreateRoomAt.IsZero() && now.Sub(c.lastCreateRoomAt) < cooldown {
+		return false
+	}
+	c.lastCreateRoomAt = now
+	return true
 }
 
 // SendJSON queues a JSON control message without blocking the caller.

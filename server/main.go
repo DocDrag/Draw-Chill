@@ -38,8 +38,20 @@ func main() {
 	// Dual-stack bind (accepts both IPv4 LAN/VPN and IPv6 localhost ::1 immediately).
 	addr := ":" + port
 
+	maxRooms, warnRooms := parseEnvNonNegInt("MAX_ROOMS", DefaultMaxRooms)
+	if warnRooms != "" {
+		log.Print(warnRooms)
+	}
+	emptyRoomTTL, warnTTL := parseEnvMinutes("EMPTY_ROOM_TTL_MIN", DefaultEmptyRoomTTL)
+	if warnTTL != "" {
+		log.Print(warnTTL)
+	}
+
 	hub := NewHub()
-	hub.StartCleanupLoop(5 * time.Minute)
+	hub.MaxRooms = maxRooms
+	hub.EmptyRoomTTL = emptyRoomTTL
+	hub.DrawerGrace = emptyRoomTTL // Drawer reconnect grace follows room TTL.
+	hub.StartCleanupLoop(DefaultCleanupInterval)
 	defer hub.Stop()
 
 	staticFS, err := fs.Sub(embeddedStatic, "static")
@@ -78,7 +90,7 @@ func main() {
 	}
 
 	localURL := fmt.Sprintf("http://localhost:%s", port)
-	printStartupBanner(localURL, port, portNotice)
+	printStartupBanner(localURL, port, portNotice, maxRooms, emptyRoomTTL)
 
 	if *openBrowser {
 		go func() {
@@ -260,7 +272,31 @@ type localAddrEntry struct {
 	primary   bool
 }
 
-func printStartupBanner(localURL, port, portNotice string) {
+func parseEnvNonNegInt(name string, defaultVal int) (int, string) {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return defaultVal, ""
+	}
+	val, err := strconv.Atoi(raw)
+	if err != nil || val < 0 {
+		return defaultVal, fmt.Sprintf("[!] ค่า %s=%q ไม่ถูกต้อง ใช้ค่าเริ่มต้น %d แทน", name, raw, defaultVal)
+	}
+	return val, ""
+}
+
+func parseEnvMinutes(name string, defaultDur time.Duration) (time.Duration, string) {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return defaultDur, ""
+	}
+	mins, err := strconv.ParseFloat(raw, 64)
+	if err != nil || mins <= 0 || mins > 10080 {
+		return defaultDur, fmt.Sprintf("[!] ค่า %s=%q ไม่ถูกต้อง ใช้ค่าเริ่มต้น %g นาทีแทน", name, raw, defaultDur.Minutes())
+	}
+	return time.Duration(mins * float64(time.Minute)), ""
+}
+
+func printStartupBanner(localURL, port, portNotice string, maxRooms int, emptyRoomTTL time.Duration) {
 	entries := detectLocalIPv4s()
 
 	var lan, vpn, other []localAddrEntry
@@ -305,8 +341,24 @@ func printStartupBanner(localURL, port, portNotice string) {
 	printGroup("การ์ดเครือข่ายอื่น / เสมือน (ปกติไม่ต้องใช้)", other)
 
 	fmt.Println("-------------------------------------------------------")
+	if maxRooms == 0 {
+		fmt.Println("  จำกัดห้องสูงสุด: ไม่จำกัด (env MAX_ROOMS)")
+	} else {
+		fmt.Printf("  จำกัดห้องสูงสุด: %d ห้อง (เปลี่ยนได้ด้วย env MAX_ROOMS)\n", maxRooms)
+	}
+	fmt.Printf("  อายุห้องร้าง / จองสล็อตผู้วาด: %s (env EMPTY_ROOM_TTL_MIN)\n", formatDurationTH(emptyRoomTTL))
 	fmt.Println("  กด Ctrl+C หรือปิดหน้าต่างนี้เพื่อหยุดเซิร์ฟเวอร์")
 	fmt.Println("=======================================================")
+}
+
+func formatDurationTH(d time.Duration) string {
+	if d%time.Minute == 0 {
+		return fmt.Sprintf("%d นาที", int(d/time.Minute))
+	}
+	if d >= time.Minute {
+		return fmt.Sprintf("%.1f นาที", d.Minutes())
+	}
+	return fmt.Sprintf("%d วินาที", int(d/time.Second))
 }
 
 func classifyInterface(name string, ip net.IP, ones int) addrCategory {

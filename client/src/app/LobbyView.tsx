@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Participant, Role, RoomState } from '../net/protocol';
 import { copyToClipboard } from '../utils/clipboard';
 import { TopicBar } from '../components/TopicBar';
+import { RoomCapacityControl } from '../components/RoomCapacityControl';
 
 interface LobbyViewProps {
   room: RoomState;
@@ -15,6 +16,7 @@ interface LobbyViewProps {
   onSelectRole: (role: Role) => void;
   onSetReady: (ready: boolean) => void;
   onSetTopic: (topic: string) => void;
+  onSetMaxParticipants: (maxParticipants: number) => void;
   onLeaveRoom: () => void;
 }
 
@@ -30,6 +32,7 @@ export function LobbyView({
   onSelectRole,
   onSetReady,
   onSetTopic,
+  onSetMaxParticipants,
   onLeaveRoom,
 }: LobbyViewProps) {
   const isDark = theme === 'dark';
@@ -261,11 +264,22 @@ export function LobbyView({
         )}
 
         {/* Topic */}
-        <div className="mb-5">
+        <div className="mb-3">
           <TopicBar
             topic={room.topic}
             isHost={isHost}
             onSaveTopic={onSetTopic}
+          />
+        </div>
+
+        {/* Room capacity control (Host configurable; read-only for guests) */}
+        <div className="mb-5">
+          <RoomCapacityControl
+            currentCount={room.participants.length}
+            maxParticipants={room.max_participants}
+            isHost={isHost}
+            dark={isDark}
+            onChange={onSetMaxParticipants}
           />
         </div>
 

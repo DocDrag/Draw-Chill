@@ -46,6 +46,30 @@ git clone https://github.com/DocDrag/Draw-Chill.git && cd Draw-Chill && start.ba
 | Rebuild everything after pulling updates | `start.bat --rebuild` |
 | Start without auto-opening a browser | `start.bat --no-browser` |
 | Use a custom port (default `8080`) | `set PORT=3000 && start.bat` |
+| Limit max rooms (default `5`, `0` = unlimited) | `set MAX_ROOMS=10 && start.bat` |
+| Set empty room / drawer grace TTL (default `2` min) | `set EMPTY_ROOM_TTL_MIN=10 && start.bat` |
+
+### Environment Variables (Room Limits & Safety)
+
+When sharing a temporary public link (e.g., via Cloudflare Tunnel or VS Code Port Forwarding), these environment variables protect your machine from spam rooms:
+
+| Variable | Default | Description |
+|---|---|---|
+| `PORT` | `8080` | Listening port (auto-falls back across `8080–8090` if default is unset and busy) |
+| `MAX_ROOMS` | `5` | Maximum concurrent rooms on the server (`0` = unlimited) |
+| `EMPTY_ROOM_TTL_MIN` | `2` | Minutes before an empty room is deleted (also sets how long a disconnected drawer's slot stays reserved). Sweep runs every `30s`. Accepts decimals (e.g. `0.5` or `10`). |
+
+**Example (combine multiple settings in `cmd`):**
+```bat
+set PORT=3000 && set MAX_ROOMS=3 && set EMPTY_ROOM_TTL_MIN=5 && start.bat
+```
+
+**Example (unlimited rooms for private LAN):**
+```bat
+set MAX_ROOMS=0 && start.bat
+```
+
+*Per-room limit:* Every new room defaults to **`5` participants max** — the **Host** can adjust it anytime in the Lobby or Drawing view to **Unlimited (`0`)** or **`2–100`** players. Existing members are never kicked if lowered, and disconnected players can always rejoin with their session token even when a room is full.
 
 *Note:* If default port `8080` is already used by another program on your machine, the server detects conflicts on both `127.0.0.1` and `[::1]` and automatically switches to an open port in `8080–8090` with a startup notice.
 
@@ -70,7 +94,7 @@ git clone https://github.com/DocDrag/Draw-Chill.git && cd Draw-Chill && start.ba
 
 ## Features at a Glance
 
-- **2 Drawers + Live Spectators** with 6-character room codes, server-synced 3-2-1 countdown, Host topic editing at any phase, Host auto-transfer, Late Join auto-spectator, and 60s F5 reconnect.
+- **2 Drawers + Live Spectators** with 6-character room codes, server-synced 3-2-1 countdown, Host topic editing at any phase, Host auto-transfer, **per-room player limit (default `5`, Host adjustable `Unlimited` / `2–100`)**, **server room limit (`MAX_ROOMS`, default `5`)**, Late Join auto-spectator, and reconnect grace matching `EMPTY_ROOM_TTL_MIN` (default `2` min).
 - **Pure-TS Canvas 2D Engine (`960 × 1200 px`, `4:5`):** 5 brushes, 2 eraser modes, Web Worker scanline flood fill, shapes (`Shift` constrain), eyedropper (`I` / `Alt`), move layer (`V`), horizontal mirror (`M`), stabilizer, and PNG export.
 - **Up to 50 Layers:** Alpha Lock, duplicate, drag-and-drop reorder, opacity, visibility, rename, merge down, and background color.
 - **Unified 50-Step Undo/Redo** across strokes, fill, shapes, clear, merge down, delete/add/duplicate/reorder layers, layer properties, and background color — synced live to spectators.
@@ -111,7 +135,7 @@ npm --prefix client run build
 A multi-stage [Dockerfile](Dockerfile) is included for **Fly.io / Railway / Render / VPS + Caddy** (WebSocket-ready, respects `PORT` env and auto-selects `wss://` on HTTPS):
 
 ```bat
-docker build -t drawchill . && docker run -p 8080:8080 drawchill
+docker build -t drawchill . && docker run -p 8080:8080 -e MAX_ROOMS=5 -e EMPTY_ROOM_TTL_MIN=2 drawchill
 ```
 
 ---

@@ -20,6 +20,10 @@
   - เพิ่มสคริปต์ล้าง Service Worker/CacheStorage เก่าที่ค้างบน `localhost` + kill-switch `/sw.js`, `/service-worker.js` + SVG data-URI favicon
   - แก้ `newSPAHandler` ให้คืน `404` (`Cache-Control: no-store`) สำหรับไฟล์ static/manifest/API ที่หาไม่เจอแทน `200 text/html`
   - แก้ข้อความสถานะตอนเชื่อมต่อล้มเหลว (`เชื่อมต่อไม่สำเร็จ กำลังลองใหม่...`) และเอาคำศัพท์นักพัฒนา (`Phase 1–5`) ออกจากหน้าแรก
+- **จำกัดจำนวนห้อง/คนต่อห้อง & อายุห้องร้างผ่าน env (`server/protocol.go`, `server/room.go`, `server/client.go`, `server/main.go`, `RoomCapacityControl.tsx`, `LobbyView.tsx`, `StageShellView.tsx`, `DrawerWorkspace.tsx`):**
+  - เพิ่ม `MAX_ROOMS` (ค่าเริ่มต้น `5`, `0` = ไม่จำกัด), cooldown สร้างห้องต่อการเชื่อมต่อ (`3 วิ`), และ `EMPTY_ROOM_TTL_MIN` (ค่าเริ่มต้น `2` นาที, ตรวจล้างทุก `30 วิ`) พร้อมตั้งเวลาจองสล็อตผู้วาดตอนหลุด (`DrawerGrace`) ให้ตรงกับอายุห้องร้าง
+  - เพิ่ม `max_participants` ต่อห้อง (ค่าเริ่มต้น `5` คน, Host ปรับได้ตลอดเป็น `0` = ไม่จำกัด หรือ `2–100`) ส่ง error `ROOM_FULL` / `SERVER_FULL` โดยไม่เตะคนเดิมเมื่อลดเพดาน และผู้เล่นที่ต่อกลับด้วย `session_token` เดิมเข้าได้เสมอแม้ห้องเต็ม
+  - ปรับข้อความแถบแจ้งเตือนต่อกลับใน `StageShellView.tsx` ไม่ฮาร์ดโค้ด `60 วินาที` และเพิ่มคู่มือ env ลงใน `README.md` / `README.th.md`
 - **เอกสาร 2 ภาษา:** เพิ่มเอกสารครบทั้งอังกฤษและไทย (`*.md` + `*.th.md`) ทุกไฟล์
 
 ## [UX Overhaul] — 2026-12-28 (ยกเครื่อง UI มือถือ/คอม + Unified Undo/Redo ทุกคำสั่ง)
