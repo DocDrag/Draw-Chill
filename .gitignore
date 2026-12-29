@@ -1,0 +1,15 @@
+# Dependencies & build outputs
+client/node_modules/
+client/dist/
+server/drawserver.exe
+server/*.exe
+server/static/*
+!server/static/.keep
+
+# Local planning doc (not pushed)
+แผน.md
+
+# OS / editor / logs
+.DS_Store
+Thumbs.db
+*.log

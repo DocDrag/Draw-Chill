@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    font-family: "Noto Sans Thai", "Sarabun", "Segoe UI", Tahoma, sans-serif;
+  }
+}
+
+/* Smooth subtle checkerboard for studio paper placeholder */
+.paper-shadow {
+  box-shadow:
+    0 12px 32px rgba(28, 25, 23, 0.12),
+    0 2px 6px rgba(28, 25, 23, 0.08);
+}
+
+/* Prevent unintended scrolling / pinch-zoom on future drawing canvas */
+.touch-canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Transparency checkerboard for layer thumbnails */
+.checkerboard {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #d6d3d1 25%, transparent 25%),
+    linear-gradient(-45deg, #d6d3d1 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #d6d3d1 75%),
+    linear-gradient(-45deg, transparent 75%, #d6d3d1 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+}

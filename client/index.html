@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <script>
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          if (!regs || regs.length === 0) {
+            try { sessionStorage.removeItem('dc_sw_cleaned'); } catch (_) {}
+            return;
+          }
+          Promise.all(regs.map(function (r) { return r.unregister(); })).then(function () {
+            var clearCaches = (window.caches && caches.keys)
+              ? caches.keys().then(function (keys) {
+                  return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                })
+              : Promise.resolve();
+            clearCaches.finally(function () {
+              try {
+                if (!sessionStorage.getItem('dc_sw_cleaned')) {
+                  sessionStorage.setItem('dc_sw_cleaned', '1');
+                  location.reload();
+                }
+              } catch (_) {}
+            });
+          });
+        });
+      }
+    </script>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d97706'/%3E%3Cpath d='M18 46l4-13L41 14l9 9-19 19-13 4z' fill='%23fffbeb'/%3E%3C/svg%3E"
+    />
+    <title>วาดรูปชิล ๆ — ห้องวาดรูปเรียลไทม์</title>
+  </head>
+  <body class="bg-[#f4f1ec] text-stone-800 antialiased selection:bg-amber-200">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
